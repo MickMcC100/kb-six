@@ -58,6 +58,7 @@ button:active{filter:brightness(.88)}
 .step .num{font-size:36px;width:52px;text-align:center}
 .step button{width:52px;font-size:24px;padding:0}
 .pick button[aria-pressed=true]{background:var(--chalk);color:var(--ink)}
+.tally{display:grid;gap:6px;margin-top:8px}.tally button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start;font-weight:400}.tally small{display:block;font-size:14px;color:var(--soft)}.tally b{text-align:end}
 .log{display:grid;gap:0}
 .log>div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}
 textarea{width:100%;min-height:84px;border:0;border-radius:12px;padding:12px;font:16px Saira,system-ui,sans-serif;background:#fff;color:var(--ink)}
@@ -159,7 +160,7 @@ function home(){
     <div><h1>Week ${w}, Workout ${l.toUpperCase()}</h1><p>${wk.min} minutes. As many rounds as you can. ${wk.note}</p>
       ${wk.test&&first?`<p><b>Week 1 score to beat: ${result(first)}</b></p>`:''}
       ${done?`<p><b>Done: ${result(done)}</b></p>`:rest?`<p><b>${rest}</b></p>`:''}</div>
-    <button class="go" id="start">${done?'Do it again':'Start'}</button>
+    <div class="stackv" style="gap:10px"><button class="go" id="start">${done?'Do it again':'Start'}</button><button id="scores">My scores</button></div>
     <ul class="moves">${moveRows(k)}</ul>
     <p class="soft">Tap a move to see how to do it.</p>
     <details class="warm"><summary style="padding:10px 0;cursor:pointer"><b>Warm-up, about 4 minutes</b></summary><div class="log">${WARMUP.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div></details>
@@ -172,11 +173,26 @@ function home(){
       <button id="restore">Restore</button><p id="msg" role="status"></p></div></details>
     ${n?`<button class="quiet" id="reset">${sure?'Tap again to clear all':'Start program over'}</button>`:''}</div>`;
   $('start').onclick = () => begin(k);
+  $('scores').onclick = scores;
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { chosen=b.dataset.k; sure=false; home(); scrollTo(0,0) });
   $('copy').onclick = async () => { const t = JSON.stringify(Object.fromEntries(ALL.filter(live).map(q=>[q,live(q)])));
     try { await navigator.clipboard.writeText(t); $('msg').textContent = 'Copied. Paste it into Notes.' } catch { $('paste').value = t; $('msg').textContent = 'Copy the text in the box.' } };
   $('restore').onclick = () => { const r = restore($('paste').value.trim()); if (r) { chosen=null; home() } $('msg').textContent = r ? '' : 'That doesn’t look like a KB Six backup.' };
   if ($('reset')) $('reset').onclick = () => { if (!sure) { sure=true; home(); return } sure=false; chosen=null; ALL.filter(live).forEach(q=>save(q,{gone:true})); home(); scrollTo(0,0) };
+}
+
+/* ---------- My scores: see them all, tap one to add or fix it ---------- */
+function scores(){
+  view='scores';
+  app.innerHTML = `<div class="stackv"><div class="between"><h1>My scores</h1><span class="soft">${ALL.filter(live).length} of 18 done</span></div>
+    <p class="soft">Tap a session to add or change its score.</p>
+    ${WEEKS.map((x,i)=>`<div><h2>Week ${i+1} <span class="soft" style="font-size:18px">${x.min} min</span></h2><div class="tally">${['a','b','c'].map(c=>{const q=key(i+1,c),d=live(q);
+      return `<button data-e="${q}"><span>Workout ${c.toUpperCase()}${d?`<small>${new Date(+d.when).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})}${d.feel?', felt '+d.feel.toLowerCase():''}</small>`:''}</span><b>${d?result(d):'Add score'}</b></button>`}).join('')}</div></div>`).join('')}
+    <button id="back">Back</button></div>`;
+  scrollTo(0,0);
+  $('back').onclick = () => { home(); scrollTo(0,0) };
+  app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const k=b.dataset.e, d=live(k);
+    S = {k, phase:'score', edit:1, rounds:+d?.rounds||0, extra:+d?.extra||0, feel:d?.feel||'', secs:d?+d.secs||0:secs(k), when:+d?.when||Date.now()}; keep(); score(); scrollTo(0,0) });
 }
 
 /* ---------- Session: clock runs on real time, so a locked phone can't throw it out ---------- */
@@ -247,14 +263,14 @@ function score(){
   view='score'; const {w,l}=split(S.k), first=live(key(1,l)), total=secs(S.k);
   const st=(id,label,v)=>`<div class="step"><span>${label}</span><div><button data-s="${id}" data-d="-1" aria-label="Fewer ${label}">−</button><span class="num">${v}</span><button data-s="${id}" data-d="1" aria-label="More ${label}">+</button></div></div>`;
   let cmp=''; if (w===6 && first) { const d=(S.rounds*4+S.extra)-((+first.rounds||0)*4+(+first.extra||0)); cmp = `Week 1 was ${result(first)}. ${d>0?'You’re '+plural(d,'move')+' ahead.':d===0?'Dead level.':'You’re '+plural(-d,'move')+' behind.'}` }
-  app.innerHTML=`<div class="stackv"><div><h1>${S.secs>=total?'Time’s up':'Session finished'}</h1><p>Week ${w}, Workout ${l.toUpperCase()}. ${clock(S.secs)} of ${clock(total)}.</p>${cmp?`<p><b>${cmp}</b></p>`:''}</div>
+  app.innerHTML=`<div class="stackv"><div><h1>${S.edit?'Your score':S.secs>=total?'Time’s up':'Session finished'}</h1><p>Week ${w}, Workout ${l.toUpperCase()}${S.edit?'':`. ${clock(S.secs)} of ${clock(total)}`}.</p>${cmp?`<p><b>${cmp}</b></p>`:''}</div>
     <div>${st('rounds','Full rounds',S.rounds)}${st('extra','Extra moves finished',S.extra)}</div>
     <div class="stackv" style="gap:10px"><p>How did it feel?</p><div class="row pick">${['Easy','Right','Hard'].map(f=>`<button data-f="${f}" aria-pressed="${S.feel===f}">${f}</button>`).join('')}</div></div>
-    <button class="go" id="save">Save session</button><button class="quiet" id="bin">${S.bin?'Tap again to discard':'Discard'}</button></div>`;
+    <button class="go" id="save">${S.edit?'Save score':'Save session'}</button><button class="quiet" id="bin">${S.edit?'Cancel':S.bin?'Tap again to discard':'Discard'}</button></div>`;
   app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ const i=b.dataset.s; S[i]=Math.min(i==='extra'?3:99,Math.max(0,S[i]+ +b.dataset.d)); keep(); score() });
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ S.feel=b.dataset.f; keep(); score() });
-  $('save').onclick=()=>{ save(S.k,{rounds:S.rounds,extra:S.extra,feel:S.feel,secs:S.secs,when:S.when}); S=null; keep(); chosen=null; home(); scrollTo(0,0) };
-  $('bin').onclick=()=>{ if(!S.bin){S.bin=true;return score()} S=null; keep(); home() };
+  $('save').onclick=()=>{ save(S.k,{rounds:S.rounds,extra:S.extra,feel:S.feel,secs:S.secs,when:S.when}); const ed=S.edit; S=null; keep(); chosen=null; if (ed) return scores(); home(); scrollTo(0,0) };
+  $('bin').onclick=()=>{ if(S.edit){S=null;keep();return scores()} if(!S.bin){S.bin=true;return score()} S=null; keep(); home() };
 }
 
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden && view==='session' && S?.phase!=='paused') { awake(true); try{ac?.resume()}catch{} paint() } });
