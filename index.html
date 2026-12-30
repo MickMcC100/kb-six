@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KB Six</title>
+<meta name="description" content="Six-week kettlebell program with a timer and round counter.">
+<meta name="theme-color" content="#1b45cf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KB Six">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Saira;font-weight:400;src:url(fonts/saira-400.woff2) format("woff2")}
+@font-face{font-family:Saira;font-weight:600;src:url(fonts/saira-600.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:700;src:url(fonts/saira-condensed-700.woff2) format("woff2")}
+/* 12kg competition bells are blue, so the whole app is that blue, with chalk white and one hot accent. */
+:root{color-scheme:dark;--bg:#1b45cf;--deep:#12319c;--line:#5f80ea;--chalk:#fff;--soft:#d5dfff;--ink:#0b1b57;--hot:#ff6a45}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--chalk);font:16px/1.45 Saira,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:36px}h2{font-size:24px}p{margin:0}
+.soft{color:var(--soft)}
+button{font:600 17px Saira,system-ui,sans-serif;color:var(--chalk);background:var(--deep);border:0;border-radius:12px;min-height:48px;padding:10px 16px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--chalk);outline-offset:2px}
+button:active{filter:brightness(.88)}
+.go{background:var(--hot);color:#220a03;width:100%;font-size:21px;min-height:62px}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.between{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.stackv{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.weeks{display:grid;gap:6px}
+.wk{display:grid;grid-template-columns:62px repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.wk span{font-size:15px;color:var(--soft)}
+.wk button{padding:4px;min-height:46px;background:var(--deep);font-family:"Saira Condensed",sans-serif;font-size:19px}
+.wk button.done{background:var(--chalk);color:var(--ink)}
+.wk button.on{box-shadow:0 0 0 3px var(--hot)}
+
+.moves{list-style:none;margin:0;padding:0}
+.moves li{border-top:1px solid var(--line)}
+.moves summary,.moves .hold{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;min-height:48px;cursor:pointer;list-style:none}
+.moves summary::-webkit-details-marker{display:none}
+.moves b{font-weight:600;font-size:18px}
+.moves .num{font-size:22px;text-align:end;flex:none;max-width:52%}
+.moves details p{padding:0 0 12px;color:var(--soft)}
+.moves .t{display:block;font-size:14px;color:var(--soft);font-weight:400}
+
+.bell{display:block;width:min(74vw,300px,42vh);margin:0 auto;height:auto}
+.bell text{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:700;fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
+.flash{animation:f .5s 3}@keyframes f{50%{opacity:.35}}
+.step{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.step div{display:flex;align-items:center;gap:8px}
+.step .num{font-size:36px;width:52px;text-align:center}
+.step button{width:52px;font-size:24px;padding:0}
+.pick button[aria-pressed=true]{background:var(--chalk);color:var(--ink)}
+.log{display:grid;gap:0}
+.log>div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}
+textarea{width:100%;min-height:84px;border:0;border-radius:12px;padding:12px;font:16px Saira,system-ui,sans-serif;background:#fff;color:var(--ink)}
+.quiet{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0;font-weight:400;font-size:16px}
+</style>
+</head>
+<body>
+<main id="app"><h1>KB Six</h1><p class="soft">Loading your program.</p></main>
+<script>
+{
+/* ---------- The program: change workouts here ---------- */
+const MOVES = {
+  squat:    {name:'Goblet squat', reps:8, slow:1, cue:'Hold the bell at your chest. Sit down between your knees, chest up, heels flat.'},
+  row:      {name:'Single-arm row', reps:8, per:'each side', slow:1, cue:'Free hand on a bench or chair, back flat. Pull the bell to your hip, not your shoulder.'},
+  halo:     {name:'Halo', reps:5, per:'each way', cue:'Bell upside down, held by the handle. Circle it slowly around your head. Keep your ribs down and don’t arch your back.'},
+  deadbug:  {name:'Dead bug', reps:6, per:'each side', cue:'No bell. On your back, arms up, knees bent at 90°. Lower the opposite arm and leg while your lower back stays on the floor.'},
+  deadlift: {name:'Deadlift', reps:10, slow:1, cue:'Bell between your ankles. Push your hips back with a flat back, grip, then stand tall.'},
+  pushup:   {name:'Push-up, hands on bench', reps:6, slow:1, cue:'Hands on a bench or solid table. Body in one straight line, chest to the edge.'},
+  world:    {name:'Around-the-world', reps:8, per:'each way', cue:'Pass the bell around your waist from hand to hand. Hips and shoulders stay still.'},
+  plank:    {name:'Side plank', hold:15, per:'each side', cue:'Elbow under your shoulder, hips high. Drop your knees to the floor if your form goes.'},
+  lunge:    {name:'Reverse lunge', reps:6, per:'each side', slow:1, cue:'Bell at your chest. Step back, lower your back knee towards the floor, push up through the front heel.'},
+  press:    {name:'Floor press', reps:8, per:'each side', slow:1, cue:'On your back, elbow on the floor. Press the bell straight up with a straight wrist. Use both hands to get it in and out of position.'},
+  chop:     {name:'Woodchop', reps:6, per:'each side', cue:'Both hands on the bell. Bring it from one hip up to the opposite shoulder, letting your feet turn.'},
+  swing:    {name:'Two-hand swing', reps:10, cue:'Hips back, then snap them forward so the bell floats to chest height. It’s a hinge, not a squat. Check the space in front of you.'}
+};
+const WORKOUTS = {a:['squat','row','halo','deadbug'], b:['deadlift','pushup','world','plank'], c:['lunge','press','chop','swing']};
+const WEEKS = [
+  {min:12, note:'Easy pace. Learn the moves.'},
+  {min:15, note:'Same reps, three more minutes.'},
+  {min:20, note:'Full 20 minutes. Swings start in Workout C.'},
+  {min:20, note:'Two more reps on every move, five more seconds on planks.', add:1},
+  {min:20, note:'Same reps as week 4. Take 3 seconds to lower where marked.', add:1, slow:1},
+  {min:12, note:'Repeat of week 1. Beat your rounds.', test:1}
+];
+const WARMUP = [['March on the spot','1 min'],['Cat-cow','8'],['Hip hinge, no bell','10'],['Arm circles','10 each way'],['Bodyweight squat','8']];
+const LEAD = 10;
+
+/* ---------- Helpers ---------- */
+const app = document.getElementById('app'), $ = id => document.getElementById(id);
+const key = (w,l) => 'w'+w+l, ALL = WEEKS.flatMap((_,i)=>['a','b','c'].map(l=>key(i+1,l)));
+const split = k => ({w:+k[1], l:k[2]});
+const secs = k => WEEKS[split(k).w-1].min*60;
+const clock = s => Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const plural = (n,w) => n+' '+w+(n===1?'':'s');
+const result = s => plural(+s.rounds||0,'round') + (+s.extra ? ' + '+plural(+s.extra,'move') : '');
+function movesFor(k){
+  const {w,l} = split(k), wk = WEEKS[w-1];
+  return WORKOUTS[l].map(id => {
+    if (id==='swing' && (w<3 || wk.test)) id = 'deadlift';
+    const m = MOVES[id];
+    return {...m, hold: m.hold && m.hold+(wk.add?5:0), reps: m.reps && m.reps+(wk.add?2:0), slow: wk.slow && m.slow};
+  });
+}
+const read = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+
+/* ---------- Saved results: kept on this phone ---------- */
+let log = read('kbsix-log',{});
+const live = k => log[k] && !log[k].gone ? log[k] : null;
+function save(k,v){ log[k] = {...v, at:Date.now()}; write('kbsix-log',log); }
+/* Only accept a backup that looks like ours */
+function restore(text){
+  let d; try { d = JSON.parse(text) } catch { return 0 }
+  let n = 0;
+  for (const k of ALL) { const v = d?.[k]; if (!v || v.gone || !Number.isFinite(+v.rounds) || !Number.isFinite(+v.when)) continue;
+    log[k] = {rounds:+v.rounds, extra:+v.extra||0, feel:['Easy','Right','Hard'].includes(v.feel)?v.feel:'', secs:+v.secs||0, when:+v.when, at:Date.now()}; n++ }
+  if (n) write('kbsix-log',log);
+  return n;
+}
+
+/* ---------- Sound and screen ---------- */
+let ac = null, lock = null;
+function sound(){ try { ac ??= new (window.AudioContext||window.webkitAudioContext)(); ac.resume() } catch {} }
+function beep(n=1, hz=880, len=.16){
+  try { for (let i=0;i<n;i++){ const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*(len+.12);
+    o.frequency.value=hz; g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+len) } } catch {}
+}
+async function awake(on){ try { if (on) lock = await navigator.wakeLock.request('screen'); else { await lock?.release(); lock=null } } catch {} }
+
+/* ---------- Home ---------- */
+let view='home', chosen=null, sure=false;
+const next = () => ALL.find(k=>!live(k)) || null;
+const moveRows = (k, inSession) => movesFor(k).map((m,i) => {
+  const amount = m.hold ? m.hold+' sec' : '× '+m.reps;
+  return `<li><details><summary><b>${m.name}${m.slow?'<span class="t">Lower for 3 seconds</span>':''}</b><span class="num">${amount}${m.per?`<span class="t">${m.per}</span>`:''}</span></summary><p>${m.cue}</p></details>${m.hold&&inSession?`<button id="hold" data-hold="${m.hold}" style="width:100%;margin-bottom:12px">Start ${m.hold}-second holds</button>`:''}</li>`}).join('');
+function restNote(){
+  const last = Math.max(0,...ALL.map(k=>+live(k)?.when||0)); if (!last) return '';
+  const day = d => { d=new Date(d); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime() };
+  const gap = Math.round((day(Date.now())-day(last))/864e5);
+  return gap===0 ? 'You trained today. Take tomorrow off.' : gap===1 ? 'You trained yesterday. A rest day is the better call.' : '';
+}
+function home(){
+  view='home';
+  const k = chosen || next() || ALL[17], {w,l} = split(k), wk = WEEKS[w-1], done = live(k), first = live(key(1,l)), rest = restNote();
+  const n = ALL.filter(live).length;
+  app.innerHTML = `<div class="stackv">
+    <div class="between"><h2>KB Six</h2><span class="soft">${n} of 18 done</span></div>
+    <div><h1>Week ${w}, Workout ${l.toUpperCase()}</h1><p>${wk.min} minutes. As many rounds as you can. ${wk.note}</p>
+      ${wk.test&&first?`<p><b>Week 1 score to beat: ${result(first)}</b></p>`:''}
+      ${done?`<p><b>Done: ${result(done)}</b></p>`:rest?`<p><b>${rest}</b></p>`:''}</div>
+    <button class="go" id="start">${done?'Do it again':'Start'}</button>
+    <ul class="moves">${moveRows(k)}</ul>
+    <p class="soft">Tap a move to see how to do it.</p>
+    <details class="warm"><summary style="padding:10px 0;cursor:pointer"><b>Warm-up, about 4 minutes</b></summary><div class="log">${WARMUP.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div></details>
+    <div class="stackv" style="gap:10px"><h2>Your six weeks</h2><div class="weeks">${WEEKS.map((x,i)=>`<div class="wk"><span>Week ${i+1}</span>${['a','b','c'].map(c=>{const q=key(i+1,c),d=live(q);return `<button data-k="${q}" class="${d?'done':''} ${q===k?'on':''}" aria-label="Week ${i+1} workout ${c.toUpperCase()}${d?', done, '+result(d):''}">${c.toUpperCase()}${d?' · '+(+d.rounds||0)+(+d.extra?'+'+(+d.extra):''):''}</button>`}).join('')}</div>`).join('')}</div>
+    <p class="soft">White means done, with your rounds. Leave a day between sessions.</p></div>
+    <p class="soft">Stop if you get chest pain, dizziness or sharp joint pain.</p>
+    <details><summary style="padding:10px 0;cursor:pointer"><b>Back up or restore</b></summary><div class="stackv" style="gap:10px">
+      <p class="soft">Results live on this phone only. Copy a backup into Notes now and then. To restore, paste it here.</p>
+      <button id="copy">Copy backup</button><label for="paste">Paste a backup</label><textarea id="paste" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <button id="restore">Restore</button><p id="msg" role="status"></p></div></details>
+    ${n?`<button class="quiet" id="reset">${sure?'Tap again to clear all':'Start program over'}</button>`:''}</div>`;
+  $('start').onclick = () => begin(k);
+  app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { chosen=b.dataset.k; sure=false; home(); scrollTo(0,0) });
+  $('copy').onclick = async () => { const t = JSON.stringify(Object.fromEntries(ALL.filter(live).map(q=>[q,live(q)])));
+    try { await navigator.clipboard.writeText(t); $('msg').textContent = 'Copied. Paste it into Notes.' } catch { $('paste').value = t; $('msg').textContent = 'Copy the text in the box.' } };
+  $('restore').onclick = () => { const r = restore($('paste').value.trim()); if (r) { chosen=null; home() } $('msg').textContent = r ? '' : 'That doesn’t look like a KB Six backup.' };
+  if ($('reset')) $('reset').onclick = () => { if (!sure) { sure=true; home(); return } sure=false; chosen=null; ALL.filter(live).forEach(q=>save(q,{gone:true})); home(); scrollTo(0,0) };
+}
+
+/* ---------- Session: clock runs on real time, so a locked phone can't throw it out ---------- */
+let S = read('kbsix-active',null), tick = 0, was = null, H = null;
+const keep = () => write('kbsix-active',S);
+function begin(k){ sound(); S = {k, phase:'lead', end:Date.now()+LEAD*1000, rounds:0}; was=null; H=null; keep(); awake(true); session(); beep(1,660) }
+function session(){
+  view='session'; const {w,l}=split(S.k);
+  app.innerHTML = `<div class="stackv" style="gap:12px">
+    <div class="between"><h2>Week ${w}, Workout ${l.toUpperCase()}</h2><span class="soft" id="say"></span></div>
+    <svg class="bell" id="bell" viewBox="0 0 300 318" role="img" aria-label="Time left">
+      <defs><clipPath id="c"><path d="M150 82c74 0 122 50 122 116 0 50-28 88-62 108H90c-34-20-62-58-62-108C28 132 76 82 150 82z"/></clipPath></defs>
+      <path d="M84 128C54 40 84 18 150 18s96 22 66 110" fill="none" stroke="#c3d0fb" stroke-width="30"/>
+      <path d="M80 124C52 38 82 14 150 14s98 24 70 110" fill="none" stroke="#fff" stroke-width="20"/>
+      <g clip-path="url(#c)"><rect width="300" height="318" fill="#a9bcf8"/><rect id="fill" y="82" width="300" height="236" fill="#fff"/></g>
+      <text id="time" x="150" y="222" font-size="92"></text><text id="sub" x="150" y="262" font-size="26"></text></svg>
+    <button class="go" id="round">Round done</button>
+    <div class="row"><button id="pause">Pause</button><button id="undo">Undo round</button><button id="end">Finish</button></div>
+    <ul class="moves">${moveRows(S.k,true)}</ul></div>`;
+  scrollTo(0,0);
+  $('round').onclick = () => { if (S.phase!=='run') return; sound(); S.rounds++; keep(); beep(1,1200,.08); paint() };
+  $('undo').onclick = () => { S.rounds=Math.max(0,S.rounds-1); keep(); paint() };
+  $('pause').onclick = () => { sound();
+    if (S.phase==='paused') { S.phase=S.held; S.end=Date.now()+S.left; awake(true) }
+    else { S.left=Math.max(0,S.end-Date.now()); S.held=S.phase; S.phase='paused'; H=null; awake(false) } keep(); paint() };
+  $('end').onclick = finish;
+  if ($('hold')) $('hold').onclick = e => { sound(); const s=+e.target.dataset.hold;
+    H = H ? null : {t:Date.now(), s, last:''}; paint() };
+  clearInterval(tick); tick=setInterval(paint,200); paint();
+}
+function paint(){
+  if (view!=='session') return;
+  const now=Date.now(), total=secs(S.k);
+  if (S.phase==='lead' && now>=S.end) { S.phase='run'; S.end+=total*1000; was=null; keep(); beep(1,1200,.5) }
+  const left = Math.max(0, Math.ceil((S.phase==='paused'?S.left:S.end-now)/1000)), ph = S.phase==='paused'?S.held:S.phase;
+  if (S.phase!=='paused' && was!==null && left<was) {
+    if (ph==='lead' && left<=3 && left>0) beep(1,660);
+    if (ph==='run') { if (was>total/2 && left<=total/2) alertUser(2); if (was>60 && left<=60) alertUser(1); if (left<=3 && left>0) beep(1,660) }
+  }
+  was = left;
+  if (S.phase==='run' && left===0) { beep(3,1200,.4); return finish() }
+  $('time').textContent = ph==='lead' ? left : clock(left);
+  $('sub').textContent = ph==='lead' ? 'Get ready' : plural(S.rounds,'round');
+  const f = ph==='lead' ? 1 : left/total; $('fill').setAttribute('y', 82+224*(1-f));
+  $('say').textContent = S.phase==='paused' ? 'Paused' : ph==='lead' ? 'Starting' : left<=60 ? 'Last minute' : left<=total/2 ? 'Second half' : 'First half';
+  $('pause').textContent = S.phase==='paused' ? 'Resume' : 'Pause';
+  $('round').disabled = S.phase!=='run'; $('round').style.opacity = S.phase==='run'?1:.5;
+  const hb=$('hold');
+  if (hb) { if (!H) hb.textContent='Start '+hb.dataset.hold+'-second holds';
+    else { // 3s ready, side one, 5s swap, side two
+      const e=(now-H.t)/1000, a=3, b=a+H.s, c=b+5, d=c+H.s;
+      const [n,t] = e<a?['Get set',a-e]:e<b?['First side',b-e]:e<c?['Swap sides',c-e]:e<d?['Second side',d-e]:['',0];
+      if (n!==H.last) { if (H.last) beep(n?1:2,1000,.25); H.last=n }
+      if (!n) H=null; else hb.textContent = n+': '+Math.ceil(t) } }
+}
+function alertUser(n){ beep(n,990,.25); const b=$('bell'); b.classList.remove('flash'); void b.getBoundingClientRect(); b.classList.add('flash') }
+
+/* ---------- Save the score ---------- */
+function finish(){
+  clearInterval(tick); awake(false); H=null;
+  const total=secs(S.k);
+  if (S.phase!=='score') { const ph=S.phase==='paused'?S.held:S.phase, l=S.phase==='paused'?S.left:S.end-Date.now();
+    if (ph==='lead') { S=null; keep(); return home() }
+    S = {k:S.k, phase:'score', rounds:S.rounds, extra:0, feel:'', secs:Math.round(total-Math.max(0,l)/1000), when:Date.now()}; keep() }
+  score(); scrollTo(0,0);
+}
+function score(){
+  view='score'; const {w,l}=split(S.k), first=live(key(1,l)), total=secs(S.k);
+  const st=(id,label,v)=>`<div class="step"><span>${label}</span><div><button data-s="${id}" data-d="-1" aria-label="Fewer ${label}">−</button><span class="num">${v}</span><button data-s="${id}" data-d="1" aria-label="More ${label}">+</button></div></div>`;
+  let cmp=''; if (w===6 && first) { const d=(S.rounds*4+S.extra)-((+first.rounds||0)*4+(+first.extra||0)); cmp = `Week 1 was ${result(first)}. ${d>0?'You’re '+plural(d,'move')+' ahead.':d===0?'Dead level.':'You’re '+plural(-d,'move')+' behind.'}` }
+  app.innerHTML=`<div class="stackv"><div><h1>${S.secs>=total?'Time’s up':'Session finished'}</h1><p>Week ${w}, Workout ${l.toUpperCase()}. ${clock(S.secs)} of ${clock(total)}.</p>${cmp?`<p><b>${cmp}</b></p>`:''}</div>
+    <div>${st('rounds','Full rounds',S.rounds)}${st('extra','Extra moves finished',S.extra)}</div>
+    <div class="stackv" style="gap:10px"><p>How did it feel?</p><div class="row pick">${['Easy','Right','Hard'].map(f=>`<button data-f="${f}" aria-pressed="${S.feel===f}">${f}</button>`).join('')}</div></div>
+    <button class="go" id="save">Save session</button><button class="quiet" id="bin">${S.bin?'Tap again to discard':'Discard'}</button></div>`;
+  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ const i=b.dataset.s; S[i]=Math.min(i==='extra'?3:99,Math.max(0,S[i]+ +b.dataset.d)); keep(); score() });
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ S.feel=b.dataset.f; keep(); score() });
+  $('save').onclick=()=>{ save(S.k,{rounds:S.rounds,extra:S.extra,feel:S.feel,secs:S.secs,when:S.when}); S=null; keep(); chosen=null; home(); scrollTo(0,0) };
+  $('bin').onclick=()=>{ if(!S.bin){S.bin=true;return score()} S=null; keep(); home() };
+}
+
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden && view==='session' && S?.phase!=='paused') { awake(true); try{ac?.resume()}catch{} paint() } });
+if (S && !ALL.includes(S.k)) S=null;
+if (S?.phase==='score') score(); else if (S) session(); else home();
+navigator.storage?.persist?.().catch(()=>{});
+if ('serviceWorker' in navigator && location.protocol==='https:' || location.hostname==='localhost') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
